@@ -24,3 +24,30 @@ __pycache__/
 
 # local integration guide for partner — do NOT publish
 integration.md
+
+# --- Vivado project (generated, machine-specific) ---
+drone_pynq_proj/
+NA/
+*.dcp
+vivado*.backup*
+vivado*.str
+*.jou
+# --- bitstreams: keep out of git history (attach to a Release instead) ---
+*.bit
+*.hwh
+*.bin
+*.ltx
+# --- test vectors: regenerable from the source dataset, do NOT commit ---
+# (weights in data/weights/ ARE committed — the build needs them)
+data/test/
+# stray copies if any mems are still loose in rtl/ (belt-and-suspenders)
+rtl/images.mem
+rtl/labels.mem
+rtl/img*.mem
+rtl/golden.txt
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
