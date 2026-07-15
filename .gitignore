@@ -6,6 +6,7 @@
 rtl/aging_monitor.v
 rtl/drift_tracker.v
 sim/tb_aging_sensor.v
+sim/tb_aging_monitor.v
 sim/tb_theorem_T1.v
 sim/tb_theorem_T2.v
 sim/tb_theorem_stress.v
@@ -22,5 +23,17 @@ reports/
 __pycache__/
 *.pyc
 
+# synthesis outputs + tool droppings — regenerate with flow/asic/*.sh
+reports_asic/
+reports_asic_tt/
+reports_abft/
+*_asic_tt/
+clockInfo.txt
+dfx_runtime.txt
+tight_setup_hold_pins.txt
+
 # local integration guide for partner — do NOT publish
 integration.md
+
+# paper draft — NEVER push (double-blind submission)
+paper/

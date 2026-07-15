@@ -8,12 +8,14 @@
 ##
 ## Usage:
 ##   vivado -mode batch -source flow/fpga/synth_fpga.tcl \
-##          -tclargs <top_module> <period_ns> <mode>
+##          -tclargs <top_module> <period_ns> <mode> <gen_check>
 ##     top_module : sage16_mem_top (default) | sage16_4x4_mac | sram_1rw_256x32
 ##     period_ns  : target clock period, e.g. 5.000 (200 MHz)
 ##     mode       : ooc | board (ooc = no XDC pin constraints; board = basys3.xdc)
+##     gen_check  : 1 = full SAGE reliability (default); 0 = plain fabric baseline
+##                  (only meaningful for top = sage16_4x4_mac)
 ##
-## Outputs (reports/<top>/):
+## Outputs (reports/<top>_gc<gen_check>/):
 ##   util_post_synth.rpt, util_post_route.rpt
 ##   timing_post_route.rpt
 ##   power_post_route.rpt
@@ -29,10 +31,14 @@ if {$period_ns eq ""} { set period_ns 5.000 }
 set mode         [lindex $argv 2]
 if {$mode eq ""} { set mode ooc }
 
+# reliability switch: 1 = full SAGE (default), 0 = plain fabric (PPA baseline)
+set gen_check    [lindex $argv 3]
+if {$gen_check eq ""} { set gen_check 1 }
+
 set part         xc7a35tcpg236-1
 set rtl_dir      [file normalize [file dirname [info script]]/../../rtl]
 set sim_dir      [file normalize [file dirname [info script]]/../../sim]
-set out_dir      [file normalize [file dirname [info script]]/../../reports/$top_module]
+set out_dir      [file normalize [file dirname [info script]]/../../reports/${top_module}_gc${gen_check}]
 set xdc_dir      [file normalize [file dirname [info script]]/../../constraints]
 
 file mkdir $out_dir
@@ -45,7 +51,6 @@ read_verilog [glob -directory $rtl_dir *.v]
 set_property verilog_define {FPGA_BRAM} [current_fileset]
 
 ## ---------- constraints ----------
-read_xdc [list]   ;# clear default
 if {$mode eq "board"} {
     set xdc [file join $xdc_dir basys3.xdc]
     if {[file exists $xdc]} {
@@ -63,14 +68,23 @@ if {$mode eq "ooc"} {
     puts $fh "create_clock -name clk -period $period_ns \[get_ports clk\]"
     puts $fh "set_input_delay -clock clk 0.1 \[all_inputs\]"
     puts $fh "set_output_delay -clock clk 0.1 \[all_outputs\]"
+    # external/BIST data-load path is not part of the compute loop -> multicycle
+    if {$top_module eq "sage16_4x4_mac"} {
+        puts $fh "set_multicycle_path -setup 4 -from \[get_ports {sram_wdata_ext_flat\[*\]}\]"
+        puts $fh "set_multicycle_path -hold 3 -from \[get_ports {sram_wdata_ext_flat\[*\]}\]"
+    }
     close $fh
     read_xdc $tmp_xdc
 }
 
 ## ---------- synthesis ----------
-synth_design -top $top_module -part $part \
-             [expr {$mode eq "ooc" ? "-mode out_of_context" : ""}] \
-             -flatten_hierarchy rebuilt
+if {$mode eq "ooc"} {
+    synth_design -top $top_module -part $part -mode out_of_context \
+                 -generic GEN_CHECK=$gen_check -flatten_hierarchy rebuilt
+} else {
+    synth_design -top $top_module -part $part \
+                 -generic GEN_CHECK=$gen_check -flatten_hierarchy rebuilt
+}
 
 write_checkpoint -force [file join $out_dir post_synth.dcp]
 report_utilization -file [file join $out_dir util_post_synth.rpt]
@@ -89,4 +103,3 @@ report_power -file [file join $out_dir power_post_route.rpt]
 report_design_analysis -file [file join $out_dir design_analysis.rpt]
 
 puts "INFO: synthesis + PnR complete. Reports under $out_dir"
-exit
